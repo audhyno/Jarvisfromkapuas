@@ -10,6 +10,24 @@ import { GoogleGenAI, type LiveServerMessage, type Session } from '@google/genai
  * Vercel), it fetches a short-lived single-use token from `/api/gemini/live-token`
  * and connects to Gemini directly. The real API key never reaches the browser.
  */
+/** Turns raw Gemini/WebSocket errors (often JSON blobs) into a short, readable message. */
+export function friendlyLiveError(raw: unknown): string {
+  const text = String((raw as any)?.message ?? raw ?? '');
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(text)) {
+    return 'Kuota Gemini sedang habis. Coba lagi beberapa saat lagi.';
+  }
+  if (/401|403|PERMISSION_DENIED|API key/i.test(text)) {
+    return 'Akses ke Gemini ditolak. Periksa API key di pengaturan Vercel.';
+  }
+  if (/503|UNAVAILABLE|overloaded/i.test(text)) {
+    return 'Server Gemini sedang sibuk. Coba lagi sebentar.';
+  }
+  if (!text || text.trim().startsWith('{') || text.length > 140) {
+    return 'Koneksi suara live terputus. Coba sambungkan lagi.';
+  }
+  return text;
+}
+
 export class GeminiLiveSocket {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;
@@ -32,8 +50,9 @@ export class GeminiLiveSocket {
     this.onmessage?.({ data: JSON.stringify(payload) });
   }
 
-  private fail(message: string) {
+  private fail(rawMessage: string) {
     if (this.readyState === GeminiLiveSocket.CLOSED) return;
+    const message = friendlyLiveError(rawMessage);
     this.emit({ type: 'error', error: message });
     this.onerror?.(new Error(message));
     this.readyState = GeminiLiveSocket.CLOSED;
@@ -79,7 +98,7 @@ export class GeminiLiveSocket {
             const wasOpen = this.readyState === GeminiLiveSocket.OPEN;
             this.readyState = GeminiLiveSocket.CLOSED;
             if (!this.closedByClient && e && e.code !== 1000 && e.reason) {
-              this.emit({ type: 'error', error: `Sesi live ditutup: ${e.reason}` });
+              this.emit({ type: 'error', error: friendlyLiveError(e.reason) });
             } else if (wasOpen) {
               this.emit({ type: 'status', status: 'disconnected' });
             }

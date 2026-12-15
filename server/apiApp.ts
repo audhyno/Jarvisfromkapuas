@@ -15,6 +15,22 @@ import {
   INITIAL_MACRO_SNAPSHOT,
 } from '../src/utils/marketAndAssistantLogic.ts';
 
+/** Short, user-facing (Indonesian) message for common Gemini API failures; '' if unknown. */
+export function friendlyApiError(error: any): string {
+  const text = String(error?.message ?? error ?? '');
+  if (/429|RESOURCE_EXHAUSTED|quota/i.test(text)) {
+    return 'Kuota Gemini sedang habis. Coba lagi beberapa saat lagi.';
+  }
+  if (/401|403|PERMISSION_DENIED|API key/i.test(text)) {
+    return 'Akses ke Gemini ditolak. Periksa API key di pengaturan Vercel.';
+  }
+  if (/503|UNAVAILABLE|overloaded/i.test(text)) {
+    return 'Server Gemini sedang sibuk. Coba lagi sebentar.';
+  }
+  if (!text || text.trim().startsWith('{') || text.length > 160) return '';
+  return text;
+}
+
 export function getGenAIClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -311,7 +327,7 @@ export function registerApiRoutes(app: express.Express) {
     } catch (error: any) {
       console.error('Error in /api/gemini/live-token:', error);
       res.status(500).json({
-        error: error?.message || 'Failed to start a Gemini Live session.',
+        error: friendlyApiError(error) || 'Failed to start a Gemini Live session.',
       });
     }
   });
@@ -551,7 +567,7 @@ export function registerApiRoutes(app: express.Express) {
       console.error('Error in /api/gemini/chat:', error);
       res.status(500).json({
         error:
-          error?.message ||
+          friendlyApiError(error) ||
           'Unable to reach the Gemini intelligence core. Please verify your API key in Settings > Secrets.',
       });
     }
@@ -595,7 +611,7 @@ Keep it under 160 words total and cite the exact TradingView prices.`,
     } catch (error: any) {
       console.error('Error in /api/gemini/briefing:', error);
       res.status(500).json({
-        error: error?.message || 'Failed to synthesize executive briefing.',
+        error: friendlyApiError(error) || 'Failed to synthesize executive briefing.',
       });
     }
   });
@@ -643,7 +659,7 @@ Search Google for the latest news, institutional flow, and catalysts for ${symbo
     } catch (error: any) {
       console.error('Error in /api/gemini/ticker-intel:', error);
       res.status(500).json({
-        error: error?.message || `Failed to scan live catalysts for ${req.body?.symbol}.`,
+        error: friendlyApiError(error) || `Failed to scan live catalysts for ${req.body?.symbol}.`,
       });
     }
   });
@@ -708,7 +724,7 @@ Search Google for the latest news, institutional flow, and catalysts for ${symbo
     } catch (error: any) {
       console.error('Error in /api/gemini/vision:', error);
       res.status(500).json({
-        error: error?.message || 'Failed to analyze camera frame.',
+        error: friendlyApiError(error) || 'Failed to analyze camera frame.',
       });
     }
   });
