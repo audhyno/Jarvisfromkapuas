@@ -5,11 +5,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { WebSocketServer, WebSocket } from 'ws';
-import { LiveServerMessage, Modality } from '@google/genai';
+import { LiveServerMessage } from '@google/genai';
 import {
-  fetchLiveTradingViewData,
+  buildLiveConfig,
+  buildLiveMarketSnapshotText,
   getGenAIClient,
-  JARVIS_SYSTEM_INSTRUCTION,
+  LIVE_MODEL,
+  resolveLiveVoice,
   registerApiRoutes,
 } from './server/apiApp.ts';
 
@@ -36,38 +38,18 @@ async function startServer() {
 
   wss.on('connection', async (clientWs: WebSocket, request) => {
     const url = new URL(request.url || '/live', 'http://localhost:3000');
-    const requestedVoice = url.searchParams.get('voice') || 'Puck';
-    const validVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
-    const voiceName = validVoices.includes(requestedVoice) ? requestedVoice : 'Puck';
+    const voiceName = resolveLiveVoice(url.searchParams.get('voice'));
 
     let sessionPromise: Promise<any> | null = null;
     let isClosed = false;
 
     try {
-      let liveSnapshotText = '';
-      try {
-        const { assets, macro } = await fetchLiveTradingViewData();
-        liveSnapshotText =
-          `\nLive TradingView Market Data right now: IHSG=${macro.ihsgPrice} (${macro.ihsgChangePct}%), USD/IDR=Rp ${macro.usdIdrRate}. ` +
-          assets
-            .map((a) => `${a.tvSymbol}=${a.price} (${a.change24hPct >= 0 ? '+' : ''}${a.change24hPct}%)`)
-            .join(', ');
-      } catch {}
+      const liveSnapshotText = await buildLiveMarketSnapshotText();
 
       const ai = getGenAIClient();
       sessionPromise = ai.live.connect({
-        model: 'gemini-3.8-live',
-        config: {
-          responseModalities: [Modality.AUDIO],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: { voiceName },
-            },
-          },
-          inputAudioTranscription: {},
-          outputAudioTranscription: {},
-          systemInstruction: `${JARVIS_SYSTEM_INSTRUCTION}${liveSnapshotText}\nYou are speaking live over the real-time voice and camera vision bridge. When the user enables their camera, you receive live 1 FPS JPEG video frames of whatever they are showing you. Directly observe, identify, and answer questions about anything shown on camera (charts, screens, documents, objects, or gestures), as well as Indonesian stocks (IDX/IHSG), Crypto, and executive tasks. Keep spoken responses natural, witty, and concise (1 to 3 sentences at a time).`,
-        },
+        model: LIVE_MODEL,
+        config: buildLiveConfig(voiceName, liveSnapshotText),
         callbacks: {
           onopen: () => {
             if (clientWs.readyState === WebSocket.OPEN) {
@@ -76,7 +58,7 @@ async function startServer() {
                   type: 'status',
                   status: 'connected',
                   voiceName,
-                  model: 'gemini-3.8-live',
+                  model: LIVE_MODEL,
                 })
               );
             }

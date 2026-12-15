@@ -1,6 +1,8 @@
 import express from 'express';
 import {
   GoogleGenAI,
+  LiveConnectConfig,
+  Modality,
   ThinkingLevel,
 } from '@google/genai';
 import {
@@ -241,11 +243,78 @@ export function extractGroundingCitations(response: any): GroundingCitation[] {
   return citations;
 }
 
+// ---------------------------------------------------------------------------
+// Gemini Live (real-time voice + camera)
+// ---------------------------------------------------------------------------
+export const LIVE_MODEL = 'gemini-3.8-live';
+export const LIVE_VOICES = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
+
+export function resolveLiveVoice(requested?: unknown): string {
+  return typeof requested === 'string' && LIVE_VOICES.includes(requested) ? requested : 'Puck';
+}
+
+export async function buildLiveMarketSnapshotText(): Promise<string> {
+  try {
+    const { assets, macro } = await fetchLiveTradingViewData();
+    return (
+      `\nLive TradingView Market Data right now: IHSG=${macro.ihsgPrice} (${macro.ihsgChangePct}%), USD/IDR=Rp ${macro.usdIdrRate}. ` +
+      assets
+        .map((a) => `${a.tvSymbol}=${a.price} (${a.change24hPct >= 0 ? '+' : ''}${a.change24hPct}%)`)
+        .join(', ')
+    );
+  } catch {
+    return '';
+  }
+}
+
+export function buildLiveConfig(voiceName: string, liveSnapshotText: string): LiveConnectConfig {
+  return {
+    responseModalities: [Modality.AUDIO],
+    speechConfig: {
+      voiceConfig: {
+        prebuiltVoiceConfig: { voiceName },
+      },
+    },
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    systemInstruction: `${JARVIS_SYSTEM_INSTRUCTION}${liveSnapshotText}\nYou are speaking live over the real-time voice and camera vision bridge. When the user enables their camera, you receive live 1 FPS JPEG video frames of whatever they are showing you. Directly observe, identify, and answer questions about anything shown on camera (charts, screens, documents, objects, or gestures), as well as Indonesian stocks (IDX/IHSG), Crypto, and executive tasks. Keep spoken responses natural, witty, and concise (1 to 3 sentences at a time).`,
+  };
+}
+
 /**
  * Registers all REST API routes (/api/*) on the given Express app.
  * Shared by the local dev/Node server (server.ts) and the Vercel serverless function.
  */
 export function registerApiRoutes(app: express.Express) {
+  // Short-lived, single-use token so the browser can open the Gemini Live
+  // WebSocket directly (serverless hosts such as Vercel cannot proxy WebSockets).
+  // The model and session config are locked server-side; the API key never leaves the server.
+  app.post('/api/gemini/live-token', async (req, res) => {
+    try {
+      const voiceName = resolveLiveVoice(req.body?.voice);
+      const liveSnapshotText = await buildLiveMarketSnapshotText();
+      const ai = getGenAIClient();
+      const now = Date.now();
+      const token = await ai.authTokens.create({
+        config: {
+          uses: 1,
+          expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
+          newSessionExpireTime: new Date(now + 60 * 1000).toISOString(),
+          liveConnectConstraints: {
+            model: LIVE_MODEL,
+            config: buildLiveConfig(voiceName, liveSnapshotText),
+          },
+          httpOptions: { apiVersion: 'v1alpha' },
+        },
+      });
+      res.json({ token: token.name, model: LIVE_MODEL, voiceName });
+    } catch (error: any) {
+      console.error('Error in /api/gemini/live-token:', error);
+      res.status(500).json({
+        error: error?.message || 'Failed to start a Gemini Live session.',
+      });
+    }
+  });
   app.use(express.json({ limit: '4mb' }));
 
   // 0. Live TradingView Market Scanner Endpoint (https://id.tradingview.com/markets/)
