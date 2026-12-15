@@ -14,6 +14,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {
   clampJarvisVolume,
@@ -22,7 +23,7 @@ import {
   int16Base64ToFloat32,
   stripDataUrlPrefix,
 } from '../utils/marketAndAssistantLogic';
-import { GeminiLiveSocket } from '../utils/geminiLiveSocket';
+import { friendlyLiveError, GeminiLiveSocket } from '../utils/geminiLiveSocket';
 
 export type VoicePersona = 'Puck' | 'Zephyr' | 'Charon' | 'Fenrir' | 'Kore';
 
@@ -69,6 +70,13 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
 }) => {
   const [status, setStatus] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Errors are shown as a short notice that clears itself after a few seconds
+  useEffect(() => {
+    if (!errorMessage) return;
+    const timer = setTimeout(() => setErrorMessage(null), 8000);
+    return () => clearTimeout(timer);
+  }, [errorMessage]);
   const [voice, setVoice] = useState<VoicePersona>('Puck');
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
   const [liveUserTranscript, setLiveUserTranscript] = useState<string>('');
@@ -244,7 +252,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
           wsRef.current.send(JSON.stringify({ video: captured.base64Jpeg }));
           setFramesSentCount((c) => c + 1);
         }
-      }, 1000);
+      }, 2000);
     } catch (err: any) {
       setCameraError(
         err?.message ||
@@ -563,7 +571,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
               });
             }
           } else if (msg.type === 'error') {
-            setErrorMessage(msg.error || 'Live voice link encountered an error.');
+            setErrorMessage(friendlyLiveError(msg.error));
             setStatus('error');
           }
         } catch {
@@ -572,7 +580,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
       };
 
       ws.onerror = (err) => {
-        setErrorMessage(err?.message || 'Koneksi suara live ke Gemini terputus.');
+        setErrorMessage(friendlyLiveError(err));
         setStatus('error');
       };
 
@@ -625,7 +633,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
         }
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || 'Unable to establish Live Voice link.');
+      setErrorMessage(friendlyLiveError(err));
       setStatus('error');
     }
   };
@@ -742,7 +750,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
                   />
                   {status === 'connected'
                     ? isCameraActive
-                      ? `Audio + Camera 1 FPS (${framesSentCount} frames)`
+                      ? `Audio + Camera (${framesSentCount} frames)`
                       : 'Audio Active (16kHz In / 24kHz Out)'
                     : isCameraActive
                     ? 'Camera Vision Active'
@@ -909,7 +917,19 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
         <div className="flex items-start justify-between gap-3 px-3.5 py-2 rounded-lg bg-[#0a0e17]/60 border border-white/[0.06] text-xs">
           <div className="flex-1 min-w-0">
             {errorMessage || cameraError ? (
-              <span className="text-rose-400">{errorMessage || cameraError}</span>
+              <span className="inline-flex items-start gap-2 text-rose-300">
+                <span>{errorMessage || cameraError}</span>
+                {errorMessage && (
+                  <button
+                    type="button"
+                    onClick={() => setErrorMessage(null)}
+                    aria-label="Tutup notifikasi"
+                    className="shrink-0 rounded p-0.5 text-rose-300/70 hover:text-rose-200 hover:bg-white/5"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
             ) : (
               <div
                 className={`text-slate-300 leading-relaxed ${
@@ -1005,7 +1025,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
                   <span aria-hidden="true">·</span>
                   <span className="text-slate-400">
                     {status === 'connected'
-                      ? 'Streaming 1 FPS video directly to Gemini 3.8 Live voice session — just speak or click below'
+                      ? 'Streaming camera frames (every 2s) directly to Gemini 3.8 Live voice session — just speak or click below'
                       : 'Show any chart, gadget, document, or object to your camera and ask J.A.R.V.I.S.'}
                   </span>
                 </div>
