@@ -1065,11 +1065,11 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
         {/* Integrated Quick Voice Dispatch Bar (Always available when LiveVoiceBridge is open) */}
         <form
           onSubmit={handleSendTextToLive}
-          className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-[#0a0e17]/80 border border-white/[0.08]"
+          className="flex items-center gap-2 sm:gap-2.5 p-2 sm:px-3.5 sm:py-2 rounded-xl bg-[#0a0e17]/80 border border-white/[0.08]"
         >
           <label
             htmlFor="live-voice-text-input"
-            className="text-xs font-medium text-slate-400 whitespace-nowrap shrink-0"
+            className="hidden sm:block text-xs font-medium text-slate-400 whitespace-nowrap shrink-0"
           >
             Live Voice Dispatch:
           </label>
@@ -1078,8 +1078,8 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
             type="text"
             value={textProbe}
             onChange={(e) => setTextProbe(e.target.value)}
-            placeholder="Kirim pesan lisan ke LiveVoiceBridge (otomatis terekam di Transkrip Suara Panel Chat)..."
-            className="flex-1 bg-[#1a2234] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+            placeholder="Kirim pesan lisan ke sesi live..."
+            className="flex-1 min-w-0 bg-[#1a2234] border border-white/[0.08] rounded-lg px-3 py-1.5 text-xs text-[#f8fafc] placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
           />
           <button
             type="submit"
@@ -1087,7 +1087,8 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
             className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
           >
             <Send className="w-3 h-3" />
-            <span>Transmit to Live</span>
+            <span className="hidden sm:inline">Transmit to Live</span>
+            <span className="sm:hidden">Kirim</span>
           </button>
         </form>
       </div>
