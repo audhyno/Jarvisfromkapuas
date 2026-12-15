@@ -1,0 +1,6 @@
+{
+  "name": "J.A.R.V.I.S. — Executive & Market Intelligence",
+  "description": "Real-time voice & conversational AI partner with dry British wit, specializing in Indonesian Stocks (IDX/IHSG), Crypto markets, and executive personal assistance.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

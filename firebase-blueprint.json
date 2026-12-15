@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A private conversation thread between the user and J.A.R.V.I.S.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The Firebase Auth UID of the conversation owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the conversation thread.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Short preview snippet of the latest message in the thread.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "mode": {
+          "type": "string",
+          "description": "Active intelligence mode for this thread.",
+          "enum": ["search", "thinking", "fast"]
+        },
+        "messageCount": {
+          "type": "number",
+          "description": "Total number of messages in this conversation."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the conversation is pinned to the top of the user's history."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "lastMessagePreview",
+        "mode",
+        "messageCount",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual message within a J.A.R.V.I.S. conversation subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The Firebase Auth UID of the message owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "description": "ID of the parent conversation document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Sender role: user or model.",
+          "enum": ["user", "model"]
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content.",
+          "minLength": 1,
+          "maxLength": 20000
+        },
+        "timestampLabel": {
+          "type": "string",
+          "description": "Formatted WIB display timestamp.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "modelUsed": {
+          "type": "string",
+          "description": "Model identifier used for generating this message.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "description": "Intelligence mode used for this message.",
+          "enum": ["search", "thinking", "fast", "live"]
+        },
+        "notice": {
+          "type": "string",
+          "description": "Optional notice or fallback annotation.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "sequence": {
+          "type": "number",
+          "description": "Monotonic message ordering index (epoch ms)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was stored."
+        }
+      },
+      "required": [
+        "ownerId",
+        "conversationId",
+        "role",
+        "text",
+        "timestampLabel",
+        "modelUsed",
+        "mode",
+        "notice",
+        "sequence",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/conversations/{conversationId}": {
+      "schema": {
+        "$ref": "#/entities/Conversation"
+      },
+      "description": "Top-level collection of private J.A.R.V.I.S. conversation threads owned by individual users."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Subcollection of ordered chat messages belonging to a specific conversation thread."
+    }
+  }
+}

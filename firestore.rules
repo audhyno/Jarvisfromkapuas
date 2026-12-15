@@ -1,0 +1,216 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprint: Conversation
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'lastMessagePreview',
+        'mode',
+        'messageCount',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'lastMessagePreview',
+        'mode',
+        'messageCount',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId.size() >= 1 &&
+      data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerId == request.auth.uid &&
+      data.title is string &&
+      data.title.size() >= 1 &&
+      data.title.size() <= 160 &&
+      data.lastMessagePreview is string &&
+      data.lastMessagePreview.size() <= 300 &&
+      data.mode is string &&
+      data.mode.size() <= 20 &&
+      (data.mode == 'search' || data.mode == 'thinking' || data.mode == 'fast') &&
+      data.messageCount is int &&
+      data.messageCount >= 0 &&
+      data.messageCount <= 10000 &&
+      data.pinned is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ChatMessage
+    function isValidChatMessage(data, conversationId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'conversationId',
+        'role',
+        'text',
+        'timestampLabel',
+        'modelUsed',
+        'mode',
+        'notice',
+        'sequence',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'conversationId',
+        'role',
+        'text',
+        'timestampLabel',
+        'modelUsed',
+        'mode',
+        'notice',
+        'sequence',
+        'createdAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId.size() >= 1 &&
+      data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerId == request.auth.uid &&
+      data.conversationId is string &&
+      data.conversationId.size() >= 1 &&
+      data.conversationId.size() <= 128 &&
+      data.conversationId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.conversationId == conversationId &&
+      data.role is string &&
+      data.role.size() <= 16 &&
+      (data.role == 'user' || data.role == 'model') &&
+      data.text is string &&
+      data.text.size() >= 1 &&
+      data.text.size() <= 20000 &&
+      data.timestampLabel is string &&
+      data.timestampLabel.size() >= 1 &&
+      data.timestampLabel.size() <= 40 &&
+      data.modelUsed is string &&
+      data.modelUsed.size() <= 120 &&
+      data.mode is string &&
+      data.mode.size() <= 20 &&
+      (data.mode == 'search' || data.mode == 'thinking' || data.mode == 'fast' || data.mode == 'live') &&
+      data.notice is string &&
+      data.notice.size() <= 300 &&
+      data.sequence is int &&
+      data.sequence >= 0 &&
+      data.createdAt is timestamp;
+    }
+
+    function isParentConversationOwner(conversationId) {
+      return exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        get(/databases/$(database)/documents/conversations/$(conversationId)).data.ownerId == request.auth.uid;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser() &&
+        existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Standard metadata update or idempotent cloud sync
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'lastMessagePreview',
+            'mode',
+            'messageCount',
+            'pinned',
+            'createdAt',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(conversationId) &&
+        existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().ownerId == request.auth.uid &&
+          isParentConversationOwner(conversationId);
+
+        allow list: if isVerifiedUser() &&
+          existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), conversationId) &&
+          incoming().createdAt == request.time &&
+          isParentConversationOwner(conversationId);
+
+        allow update: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), conversationId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'text',
+            'timestampLabel',
+            'modelUsed',
+            'mode',
+            'notice',
+            'sequence',
+            'createdAt'
+          ]) &&
+          isParentConversationOwner(conversationId);
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          existing().ownerId == request.auth.uid &&
+          isParentConversationOwner(conversationId);
+      }
+    }
+  }
+}
