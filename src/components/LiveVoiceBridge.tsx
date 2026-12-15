@@ -22,6 +22,7 @@ import {
   int16Base64ToFloat32,
   stripDataUrlPrefix,
 } from '../utils/marketAndAssistantLogic';
+import { GeminiLiveSocket } from '../utils/geminiLiveSocket';
 
 export type VoicePersona = 'Puck' | 'Zephyr' | 'Charon' | 'Fenrir' | 'Kore';
 
@@ -83,7 +84,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
   const [isAnalyzingFrame, setIsAnalyzingFrame] = useState<boolean>(false);
   const [cameraQuestion, setCameraQuestion] = useState<string>('');
 
-  const wsRef = useRef<WebSocket | null>(null);
+  const wsRef = useRef<GeminiLiveSocket | null>(null);
   const inputAudioCtxRef = useRef<AudioContext | null>(null);
   const outputAudioCtxRef = useRef<AudioContext | null>(null);
   const outputGainNodeRef = useRef<GainNode | null>(null);
@@ -236,7 +237,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
 
       videoIntervalRef.current = setInterval(() => {
         if (!isCameraActiveRef.current) return;
-        if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+        if (!wsRef.current || wsRef.current.readyState !== GeminiLiveSocket.OPEN) return;
 
         const captured = captureCurrentVideoFrame();
         if (captured && captured.base64Jpeg) {
@@ -283,7 +284,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
       onTranscriptCompleteRef.current('user', trimmed);
     }
 
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+    if (wsRef.current && wsRef.current.readyState === GeminiLiveSocket.OPEN) {
       if (isCameraActiveRef.current) {
         const captured = captureCurrentVideoFrame();
         if (captured?.base64Jpeg) {
@@ -357,7 +358,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
       cameraQuestion.trim() ||
       'J.A.R.V.I.S., lihat apa yang saya tunjukkan di kamera ini sekarang dan jelaskan analisis Anda.';
 
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+    if (wsRef.current && wsRef.current.readyState === GeminiLiveSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ video: captured.base64Jpeg }));
       wsRef.current.send(JSON.stringify({ text: promptText }));
       setFramesSentCount((c) => c + 1);
@@ -502,9 +503,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
     }
 
     try {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/live?voice=${encodeURIComponent(voice)}`;
-      const ws = new WebSocket(wsUrl);
+      const ws = new GeminiLiveSocket(voice);
       wsRef.current = ws;
 
       ws.onmessage = (event) => {
@@ -572,8 +571,8 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
         }
       };
 
-      ws.onerror = () => {
-        setErrorMessage('WebSocket connection to Gemini 3.8 Live interrupted.');
+      ws.onerror = (err) => {
+        setErrorMessage(err?.message || 'Koneksi suara live ke Gemini terputus.');
         setStatus('error');
       };
 
@@ -603,7 +602,7 @@ export const LiveVoiceBridge: React.FC<LiveVoiceBridgeProps> = ({
 
           processor.onaudioprocess = (e) => {
             if (isMicMutedRef.current) return;
-            if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+            if (!wsRef.current || wsRef.current.readyState !== GeminiLiveSocket.OPEN) return;
 
             const channelData = e.inputBuffer.getChannelData(0);
             let sum = 0;
