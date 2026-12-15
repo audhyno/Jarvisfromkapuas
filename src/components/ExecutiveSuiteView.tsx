@@ -256,11 +256,11 @@ export const ExecutiveSuiteView: React.FC<ExecutiveSuiteViewProps> = ({
 
         {/* Right 8 Cols: Directive List */}
         <div className="lg:col-span-8 space-y-4">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div
               role="group"
               aria-label="Filter directives by domain"
-              className="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg"
+              className="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg overflow-x-auto max-w-full"
             >
               {(['all', 'market', 'crypto', 'personal'] as const).map((cat) => (
                 <button
@@ -284,7 +284,7 @@ export const ExecutiveSuiteView: React.FC<ExecutiveSuiteViewProps> = ({
               ))}
             </div>
 
-            <span className="text-xs font-mono text-slate-400">
+            <span className="text-xs font-mono text-slate-400 whitespace-nowrap">
               {sortedDirectives.length} items shown
             </span>
           </div>

@@ -6,9 +6,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownRight,
+  ArrowUp,
   ArrowUpRight,
   Bolt,
   Brain,
+  Briefcase,
+  Calculator,
+  ChartCandlestick,
   Check,
   CheckCircle2,
   Circle,
@@ -82,6 +86,21 @@ import { ExecutiveSuiteView } from './components/ExecutiveSuiteView';
 
 type ActiveTab = 'command' | 'markets' | 'calculator' | 'executive';
 type DispatchTarget = 'chat' | 'live';
+
+const NAV_ITEMS: {
+  id: ActiveTab;
+  label: string;
+  short: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'command', label: 'Command Center', short: 'Chat', Icon: MessageSquare },
+  { id: 'markets', label: 'IDX & Crypto', short: 'Pasar', Icon: ChartCandlestick },
+  { id: 'calculator', label: 'Position Calculator', short: 'Kalkulator', Icon: Calculator },
+  { id: 'executive', label: 'Executive Suite', short: 'Agenda', Icon: Briefcase },
+];
+
+const isDesktopViewport = () =>
+  typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches;
 
 const STORAGE_KEYS = {
   CONVERSATIONS: 'jarvis_conversations_v2',
@@ -387,7 +406,7 @@ export default function App() {
     }
   });
 
-  const [historyDrawerOpen, setHistoryDrawerOpen] = useState<boolean>(true);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState<boolean>(() => isDesktopViewport());
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [editingTitleValue, setEditingTitleValue] = useState<string>('');
   const [inputPrompt, setInputPrompt] = useState<string>('');
@@ -409,6 +428,15 @@ export default function App() {
   const syncedCloudIdsRef = useRef<Set<string>>(new Set());
 
   const chatScrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // Auto-grow the composer textarea with its content (capped at ~5 lines)
+  useEffect(() => {
+    const el = chatInputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [inputPrompt]);
 
   // Ensure activeConversation always resolves to a valid thread
   const activeConversation = useMemo(() => {
@@ -723,6 +751,7 @@ export default function App() {
     setChatError(null);
     setActiveConversationId(threadId);
     setEditingThreadId(null);
+    if (!isDesktopViewport()) setHistoryDrawerOpen(false);
   };
 
   // Toggle pin on a conversation thread
@@ -1158,153 +1187,135 @@ export default function App() {
   const idxAssets = assets.filter((a) => a.category === 'idx').slice(0, 8);
 
   return (
-    <div className="min-h-screen bg-[#0a0e17] text-[#f8fafc] flex flex-col">
-      {/* Top Bar: Executive Slate & Obsidian Segmented Header */}
-      <header className="flex items-center justify-between gap-6 px-6 py-3.5 border-b border-white/[0.08] bg-[#0a0e17]/95 sticky top-0 z-30 backdrop-blur-md">
-        {/* Zone 1: Brand Wordmark */}
-        <a
-          href="#command"
-          onClick={(e) => {
-            e.preventDefault();
-            setActiveTab('command');
-          }}
-          className="text-lg font-bold tracking-tight text-[#f8fafc] whitespace-nowrap shrink-0 flex items-center gap-2"
-        >
-          <span className="w-2 h-2 rounded-full bg-blue-500" />
-          <span>J.A.R.V.I.S.</span>
-        </a>
+    <div className="relative min-h-screen bg-[#0a0e17] text-[#f8fafc] flex flex-col overflow-x-clip">
+      {/* Ambient glow backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_70%_60%_at_50%_-10%,rgba(37,99,235,0.18),transparent_70%)]"
+      />
 
-        {/* Zone 2: Sleek Segmented Control Navigation */}
-        <nav
-          aria-label="Primary Workspace Navigation"
-          className="flex items-center gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.08] overflow-x-auto"
-        >
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a0e17]/80 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto max-w-7xl flex items-center justify-between gap-3 px-4 sm:px-6 h-14 md:h-16">
+          {/* Brand */}
           <a
             href="#command"
             onClick={(e) => {
               e.preventDefault();
               setActiveTab('command');
             }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'command'
-                ? 'bg-[#1a2234] text-[#f8fafc] font-semibold shadow-sm border border-white/[0.08]'
-                : 'text-[#94a3b8] hover:text-[#f8fafc]'
-            }`}
+            className="flex items-center gap-2.5 shrink-0 group"
           >
-            Command Center
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-500/30 to-cyan-400/10 ring-1 ring-blue-400/40 shadow-[0_0_18px_rgba(59,130,246,0.45)]">
+              <span className="h-3 w-3 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.9)] group-hover:scale-110 transition-transform" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-[15px] font-bold tracking-[0.14em] text-[#f8fafc]">
+                J.A.R.V.I.S.
+              </span>
+              <span className="hidden sm:block text-[10px] font-medium uppercase tracking-[0.2em] text-[#64748b]">
+                Executive Intelligence
+              </span>
+            </span>
           </a>
-          <a
-            href="#markets"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('markets');
-            }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'markets'
-                ? 'bg-[#1a2234] text-[#f8fafc] font-semibold shadow-sm border border-white/[0.08]'
-                : 'text-[#94a3b8] hover:text-[#f8fafc]'
-            }`}
-          >
-            IDX &amp; Crypto
-          </a>
-          <a
-            href="#calculator"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('calculator');
-            }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'calculator'
-                ? 'bg-[#1a2234] text-[#f8fafc] font-semibold shadow-sm border border-white/[0.08]'
-                : 'text-[#94a3b8] hover:text-[#f8fafc]'
-            }`}
-          >
-            Position Calculator
-          </a>
-          <a
-            href="#executive"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('executive');
-            }}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'executive'
-                ? 'bg-[#1a2234] text-[#f8fafc] font-semibold shadow-sm border border-white/[0.08]'
-                : 'text-[#94a3b8] hover:text-[#f8fafc]'
-            }`}
-          >
-            Executive Suite
-          </a>
-        </nav>
 
-        {/* Zone 3: Master Volume J.A.R.V.I.S. Control + Voice & Camera Status Capsule Trigger */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {/* Always-Accessible J.A.R.V.I.S. Volume Control Capsule */}
-          <div
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#111827] border border-white/[0.08]"
-            title="Pengatur Volume Suara J.A.R.V.I.S."
+          {/* Desktop Navigation */}
+          <nav
+            aria-label="Primary Workspace Navigation"
+            className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-white/[0.03] border border-white/[0.08]"
           >
+            {NAV_ITEMS.map(({ id, label, Icon }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab(id);
+                }}
+                aria-current={activeTab === id ? 'page' : undefined}
+                className={`px-3 lg:px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  activeTab === id
+                    ? 'bg-[#1a2234] text-[#f8fafc] font-semibold shadow-sm ring-1 ring-white/[0.08]'
+                    : 'text-[#94a3b8] hover:text-[#f8fafc] hover:bg-white/[0.03]'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${activeTab === id ? 'text-blue-400' : ''}`} />
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          {/* Volume + Voice */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div
+              className="flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-full bg-white/[0.03] border border-white/[0.08]"
+              title="Pengatur Volume Suara J.A.R.V.I.S."
+            >
+              <button
+                type="button"
+                onClick={handleToggleJarvisMute}
+                aria-label={
+                  isJarvisMuted || jarvisVolume === 0
+                    ? 'Bunyikan suara J.A.R.V.I.S.'
+                    : 'Bisukan suara J.A.R.V.I.S.'
+                }
+                className="text-[#94a3b8] hover:text-[#f8fafc] transition-colors shrink-0 inline-flex items-center"
+              >
+                {isJarvisMuted || jarvisVolume === 0 ? (
+                  <VolumeX className="w-4 h-4 text-rose-400" />
+                ) : jarvisVolume < 50 ? (
+                  <Volume1 className="w-4 h-4 text-blue-400" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-emerald-400" />
+                )}
+              </button>
+
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={isJarvisMuted ? 0 : jarvisVolume}
+                onChange={(e) => handleJarvisVolumeChange(Number(e.target.value))}
+                aria-label="Pengatur Volume J.A.R.V.I.S."
+                data-testid="jarvis-master-volume-slider"
+                className="hidden sm:block w-20 lg:w-24 h-1.5 accent-blue-500 cursor-pointer"
+              />
+
+              <span
+                data-testid="jarvis-master-volume-label"
+                className="text-[11px] font-mono tabular-nums text-[#cbd5e1] w-8 text-right"
+              >
+                {isJarvisMuted ? '0%' : `${jarvisVolume}%`}
+              </span>
+            </div>
+
             <button
               type="button"
-              onClick={handleToggleJarvisMute}
-              aria-label={
-                isJarvisMuted || jarvisVolume === 0
-                  ? 'Bunyikan suara J.A.R.V.I.S.'
-                  : 'Bisukan suara J.A.R.V.I.S.'
-              }
-              className="text-[#94a3b8] hover:text-[#f8fafc] transition-colors shrink-0 inline-flex items-center gap-1"
+              onClick={() => setVoiceOpen((prev) => !prev)}
+              aria-label={voiceOpen ? 'Tutup panel suara & kamera' : 'Buka panel suara & kamera live'}
+              className={`h-9 px-3 sm:px-4 text-xs font-semibold rounded-full transition-all whitespace-nowrap inline-flex items-center gap-2 ${
+                voiceOpen
+                  ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/40'
+                  : 'bg-blue-600 text-white hover:bg-blue-500 shadow-[0_4px_16px_-4px_rgba(37,99,235,0.7)]'
+              }`}
             >
-              {isJarvisMuted || jarvisVolume === 0 ? (
-                <VolumeX className="w-3.5 h-3.5 text-rose-400" />
-              ) : jarvisVolume < 50 ? (
-                <Volume1 className="w-3.5 h-3.5 text-blue-400" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-              )}
-              <span className="text-[11px] font-medium text-[#94a3b8] hidden sm:inline">
-                Vol J.A.R.V.I.S.
+              <span className="relative flex h-2 w-2">
+                {voiceOpen && (
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                )}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${
+                    voiceOpen ? 'bg-emerald-400' : 'bg-white/90'
+                  }`}
+                />
+              </span>
+              <Mic className="w-4 h-4" />
+              <span className="hidden sm:inline">
+                {voiceOpen ? 'Voice Aktif' : 'Voice & Camera'}
               </span>
             </button>
-
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={isJarvisMuted ? 0 : jarvisVolume}
-              onChange={(e) => handleJarvisVolumeChange(Number(e.target.value))}
-              aria-label="Pengatur Volume J.A.R.V.I.S."
-              data-testid="jarvis-master-volume-slider"
-              className="w-20 sm:w-24 h-1.5 accent-blue-500 bg-[#1a2234] rounded-lg cursor-pointer"
-            />
-
-            <span
-              data-testid="jarvis-master-volume-label"
-              className="text-[11px] font-mono tabular-nums text-[#f8fafc] w-8 text-right"
-            >
-              {isJarvisMuted ? '0%' : `${jarvisVolume}%`}
-            </span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setVoiceOpen((prev) => !prev)}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-2 ${
-              voiceOpen
-                ? 'bg-[#1a2234] text-[#f8fafc] border border-blue-500/40'
-                : 'bg-blue-600 text-white hover:bg-blue-700 shadow-sm'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                voiceOpen ? 'bg-emerald-400 animate-pulse' : 'bg-white/90'
-              }`}
-            />
-            <Mic className="w-3.5 h-3.5" />
-            <span>
-              {voiceOpen ? 'Voice & Camera Active' : 'Voice & Camera Live'}
-            </span>
-          </button>
         </div>
       </header>
 
@@ -1325,15 +1336,15 @@ export default function App() {
       />
 
       {/* Main Content Container */}
-      <main className="flex-1 mx-auto w-full max-w-7xl px-6 py-6">
+      <main className="relative flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-8">
         {activeTab === 'command' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
             {/* Left 8 Columns: Executive Toolbar + Private Executive Chat */}
-            <div className="lg:col-span-8 flex flex-col gap-4">
+            <div className="lg:col-span-8 flex flex-col gap-3 sm:gap-4 min-w-0">
               {/* Executive Meta Ribbon: Left IHSG, Center Calm Cloud Sync, Right Strategy Mode Switcher */}
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 px-4 py-3 rounded-xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)]">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 p-3 sm:px-4 rounded-2xl bg-[#111827]/90 border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)]">
                 {/* Left & Center: IHSG Badge + Calm Cloud Sync Status */}
-                <div className="flex items-center gap-3 flex-wrap text-xs">
+                <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap text-xs px-1">
                   <div className="inline-flex items-center gap-2 font-mono tabular-nums">
                     <span className="font-semibold text-[#f8fafc]">
                       IHSG {macro.ihsgPrice.toLocaleString('en-US')}
@@ -1358,7 +1369,7 @@ export default function App() {
                   <div className="inline-flex items-center gap-1.5 text-[#94a3b8]">
                     <Cloud className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                    <span className="truncate max-w-[260px]">
+                    <span className="truncate max-w-[220px] sm:max-w-[260px]">
                       {currentUser
                         ? cloudSyncStatus === 'syncing'
                           ? 'Menyimpan ke Cloud...'
@@ -1372,60 +1383,64 @@ export default function App() {
                 <div
                   role="group"
                   aria-label="Select J.A.R.V.I.S. Intelligence Mode"
-                  className="flex items-center gap-1 p-1 bg-[#0a0e17] border border-white/[0.08] rounded-lg self-start xl:self-auto"
+                  className="grid grid-cols-3 xl:flex items-center gap-1 p-1 bg-[#0a0e17] border border-white/[0.08] rounded-xl w-full xl:w-auto"
                 >
                   <button
                     type="button"
                     onClick={() => handleSelectMode('search')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                    aria-pressed={mode === 'search'}
+                    className={`px-2 sm:px-3 py-2 xl:py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                       mode === 'search'
                         ? 'bg-blue-600 text-white font-semibold shadow-sm'
                         : 'text-[#94a3b8] hover:text-[#f8fafc]'
                     }`}
                   >
                     <Globe className="w-3.5 h-3.5" />
-                    <span>Live Search</span>
+                    <span className="sm:hidden">Search</span>
+                    <span className="hidden sm:inline">Live Search</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleSelectMode('thinking')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                    aria-pressed={mode === 'thinking'}
+                    className={`px-2 sm:px-3 py-2 xl:py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                       mode === 'thinking'
                         ? 'bg-blue-600 text-white font-semibold shadow-sm'
                         : 'text-[#94a3b8] hover:text-[#f8fafc]'
                     }`}
                   >
                     <Brain className="w-3.5 h-3.5" />
-                    <span>Deep Strategy</span>
+                    <span className="sm:hidden">Strategy</span>
+                    <span className="hidden sm:inline">Deep Strategy</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleSelectMode('fast')}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                    aria-pressed={mode === 'fast'}
+                    className={`px-2 sm:px-3 py-2 xl:py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                       mode === 'fast'
                         ? 'bg-blue-600 text-white font-semibold shadow-sm'
                         : 'text-[#94a3b8] hover:text-[#f8fafc]'
                     }`}
                   >
                     <Bolt className="w-3.5 h-3.5" />
-                    <span>Instant Reflex</span>
+                    <span className="sm:hidden">Reflex</span>
+                    <span className="hidden sm:inline">Instant Reflex</span>
                   </button>
                 </div>
               </div>
 
               {/* Integrated Messenger Workspace: Left History Sidebar + Right Private Chat Room */}
               <div
-                className={`rounded-xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] overflow-hidden grid grid-cols-1 md:grid-cols-12 ${
-                  voiceOpen ? 'min-h-[545px]' : 'min-h-[630px]'
-                }`}
+                className="relative rounded-2xl bg-[#111827] border border-white/[0.08] shadow-[0_8px_30px_-6px_rgba(0,0,0,0.55)] overflow-hidden grid grid-cols-1 md:grid-cols-12"
               >
                 {/* Collapsible Chat History Sidebar */}
                 {historyDrawerOpen && (
                   <div
-                    className={`md:col-span-4 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0a0e17]/60 flex flex-col h-[300px] ${
-                      voiceOpen ? 'md:h-[545px]' : 'md:h-[630px]'
+                    className={`absolute inset-0 z-20 md:static md:z-auto md:col-span-4 md:border-r border-white/[0.08] bg-[#0b111c] md:bg-[#0a0e17]/60 flex flex-col ${
+                      voiceOpen ? 'md:h-[560px]' : 'md:h-[660px]'
                     }`}
                   >
                     {/* Sidebar Header (No duplicate "+ Chat Baru" button here — single primary button is in the Chat Header) */}
@@ -1441,9 +1456,10 @@ export default function App() {
                         type="button"
                         onClick={() => setHistoryDrawerOpen(false)}
                         aria-label="Tutup panel histori percakapan"
-                        className="px-2 py-1 text-[11px] font-medium text-[#94a3b8] hover:text-[#f8fafc] rounded-md hover:bg-[#1a2234] transition-colors"
+                        className="p-1.5 md:px-2 md:py-1 text-[11px] font-medium text-[#94a3b8] hover:text-[#f8fafc] rounded-md hover:bg-[#1a2234] transition-colors"
                       >
-                        Tutup Histori
+                        <span className="hidden md:inline">Tutup Histori</span>
+                        <X className="md:hidden w-4 h-4" />
                       </button>
                     </div>
 
@@ -1551,7 +1567,7 @@ export default function App() {
 
                               {/* Hover-Reveal Actions (Anti-Clutter) */}
                               {!isEditing && (
-                                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                                <div className="flex items-center gap-1 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                                   <button
                                     type="button"
                                     onClick={(e) =>
@@ -1644,13 +1660,15 @@ export default function App() {
                 <div
                   className={`${
                     historyDrawerOpen ? 'md:col-span-8' : 'md:col-span-12'
-                  } flex flex-col ${
-                    voiceOpen ? 'h-[545px]' : 'h-[630px]'
+                  } flex flex-col min-w-0 ${
+                    voiceOpen
+                      ? 'h-[calc(100dvh-9rem)] min-h-[440px] max-h-[760px] md:h-[560px]'
+                      : 'h-[calc(100dvh-9rem)] min-h-[440px] max-h-[760px] md:h-[660px]'
                   } bg-[#111827]`}
                 >
                   {/* Private Chat Room Top Header (With Voice Transcript Filter & Single Primary "+ Chat Baru" Button) */}
-                  <div className="px-4 py-3 border-b border-white/[0.08] bg-[#111827] flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-white/[0.08] bg-[#111827] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       {!historyDrawerOpen && (
                         <button
                           type="button"
@@ -1659,7 +1677,7 @@ export default function App() {
                           className="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[#1a2234] hover:bg-[#222f46] text-[#f8fafc] border border-white/[0.08] inline-flex items-center gap-1.5 shrink-0"
                         >
                           <History className="w-3.5 h-3.5 text-blue-400" />
-                          <span>Histori ({conversations.length})</span>
+                          <span className="font-mono tabular-nums">{conversations.length}</span>
                         </button>
                       )}
 
@@ -1677,7 +1695,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                       {/* View Filter Toggle: All Chat vs LiveVoiceBridge Voice Transcript History */}
                       <div
                         role="group"
@@ -1695,7 +1713,9 @@ export default function App() {
                           }`}
                         >
                           <MessageSquare className="w-3 h-3 text-blue-400" />
-                          <span>Semua Pesan ({messages.length})</span>
+                          <span className="hidden sm:inline">Semua Pesan</span>
+                          <span className="sm:hidden">Chat</span>
+                          <span className="font-mono tabular-nums opacity-70">{messages.length}</span>
                         </button>
 
                         <button
@@ -1709,8 +1729,10 @@ export default function App() {
                           }`}
                         >
                           <Radio className="w-3 h-3 text-emerald-400" />
-                          <span>
-                            Transkrip Suara ({voiceTranscriptMessages.length})
+                          <span className="hidden sm:inline">Transkrip Suara</span>
+                          <span className="sm:hidden">Suara</span>
+                          <span className="font-mono tabular-nums opacity-70">
+                            {voiceTranscriptMessages.length}
                           </span>
                         </button>
                       </div>
@@ -1721,7 +1743,7 @@ export default function App() {
                         className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors inline-flex items-center gap-1.5 shrink-0 shadow-sm"
                       >
                         <MessageSquarePlus className="w-3.5 h-3.5" />
-                        <span>+ Chat Baru</span>
+                        <span>Baru</span>
                       </button>
                     </div>
                   </div>
@@ -1730,7 +1752,7 @@ export default function App() {
                   <div
                     ref={chatScrollContainerRef}
                     aria-label="Conversation with J.A.R.V.I.S."
-                    className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#0a0e17]/40"
+                    className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:p-5 space-y-5 bg-[#0a0e17]/40"
                   >
                     {/* Dedicated Voice Conversation Transcript History Header Banner when in 'voice_transcript' view */}
                     {chatFilterMode === 'voice_transcript' && (
@@ -1884,8 +1906,8 @@ export default function App() {
 
                             {!isUser && msg.modelUsed && (
                               <>
-                                <span aria-hidden="true">•</span>
-                                <span className="font-mono text-[#64748b]">
+                                <span aria-hidden="true" className="hidden sm:inline">•</span>
+                                <span className="hidden sm:inline font-mono text-[#64748b]">
                                   {msg.modelUsed}
                                 </span>
                               </>
@@ -1922,14 +1944,14 @@ export default function App() {
 
                           {/* Human-Crafted Chat Bubble */}
                           <div
-                            className={`rounded-2xl px-4 py-3.5 space-y-2.5 ${
+                            className={`rounded-2xl px-3.5 sm:px-4 py-3 sm:py-3.5 space-y-2.5 min-w-0 break-words ${
                               isUser
                                 ? isVoiceMsg
-                                  ? 'bg-[#1a2234] text-[#f8fafc] border border-emerald-500/30 rounded-tr-xs max-w-[82%]'
-                                  : 'bg-[#1a2234] text-[#f8fafc] border border-blue-500/25 rounded-tr-xs max-w-[82%]'
+                                  ? 'bg-emerald-600/20 text-[#f8fafc] border border-emerald-500/30 rounded-tr-md max-w-[88%] sm:max-w-[80%]'
+                                  : 'bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-tr-md max-w-[88%] sm:max-w-[80%] shadow-[0_6px_18px_-8px_rgba(37,99,235,0.8)]'
                                 : isVoiceMsg
-                                ? 'bg-[#111827] border border-emerald-500/30 text-[#f8fafc] rounded-tl-xs max-w-[92%] shadow-sm'
-                                : 'bg-[#111827] border border-white/[0.08] text-[#f8fafc] rounded-tl-xs max-w-[92%] shadow-sm'
+                                ? 'bg-[#131b2b] border border-emerald-500/30 text-[#f8fafc] rounded-tl-md max-w-full sm:max-w-[92%] shadow-sm'
+                                : 'bg-[#131b2b] border border-white/[0.07] text-[#f8fafc] rounded-tl-md max-w-full sm:max-w-[92%] shadow-sm'
                             }`}
                           >
                             {msg.snapshotDataUrl && (
@@ -2029,7 +2051,7 @@ export default function App() {
                                 onClick={() =>
                                   sendPromptToJarvis(item.prompt, item.suggestedMode)
                                 }
-                                className="text-left p-3.5 rounded-xl bg-[#111827] border border-white/[0.08] hover:bg-[#1a2234] hover:border-blue-500/40 transition-colors group disabled:opacity-50"
+                                className="text-left px-3.5 py-3 rounded-xl bg-[#111827] border border-white/[0.08] hover:bg-[#1a2234] hover:border-blue-500/40 active:scale-[0.99] transition-all group disabled:opacity-50"
                               >
                                 <div className="flex items-center justify-between text-xs gap-2">
                                   <span className="font-medium text-[#f8fafc] group-hover:text-blue-300 transition-colors">
@@ -2068,7 +2090,7 @@ export default function App() {
                   {/* Unified Command Input Bar (Supports both "Kirim ke Chat" and "Transmit to Live") */}
                   <form
                     onSubmit={handleChatSubmit}
-                    className="p-3.5 border-t border-white/[0.08] bg-[#111827] space-y-2"
+                    className="p-2.5 sm:p-3.5 border-t border-white/[0.08] bg-[#0f1624] space-y-2"
                   >
                     {chatError && (
                       <p role="alert" className="text-xs text-rose-400 px-1">
@@ -2076,44 +2098,13 @@ export default function App() {
                       </p>
                     )}
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                      {/* Left: Unified Target Selector ("Kirim ke Chat" vs "Transmit to Live") */}
-                      <div
-                        role="group"
-                        aria-label="Target pengiriman pesan"
-                        className="flex items-center gap-1 p-1 rounded-lg bg-[#0a0e17] border border-white/[0.08] shrink-0 self-start sm:self-auto"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setDispatchTarget('chat')}
-                          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
-                            dispatchTarget === 'chat'
-                              ? 'bg-[#1a2234] text-[#f8fafc] font-semibold border border-white/[0.08]'
-                              : 'text-[#94a3b8] hover:text-[#f8fafc]'
-                          }`}
-                        >
-                          <MessageSquare className="w-3 h-3 text-blue-400" />
-                          <span>Kirim ke Chat</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDispatchTarget('live');
-                            if (!voiceOpen) setVoiceOpen(true);
-                          }}
-                          className={`px-2.5 py-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
-                            dispatchTarget === 'live'
-                              ? 'bg-[#1a2234] text-emerald-300 font-semibold border border-emerald-500/30'
-                              : 'text-[#94a3b8] hover:text-[#f8fafc]'
-                          }`}
-                        >
-                          <Radio className="w-3 h-3 text-emerald-400" />
-                          <span>Transmit to Live</span>
-                        </button>
-                      </div>
-
-                      {/* Center: Multiline-ready Command Input */}
+                    <div
+                      className={`flex items-end gap-2 rounded-2xl bg-[#1a2234] border p-1.5 pl-3.5 transition-colors focus-within:border-blue-500/70 ${
+                        dispatchTarget === 'live'
+                          ? 'border-emerald-500/40'
+                          : 'border-white/[0.08]'
+                      }`}
+                    >
                       <label htmlFor="jarvis-chat-input" className="sr-only">
                         Message J.A.R.V.I.S.
                       </label>
@@ -2121,36 +2112,84 @@ export default function App() {
                         id="jarvis-chat-input"
                         rows={1}
                         value={inputPrompt}
+                        ref={chatInputRef}
                         onChange={(e) => {
                           setInputPrompt(e.target.value);
                           if (chatError) setChatError(null);
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
+                          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                             e.preventDefault();
                             submitUnifiedInput();
                           }
                         }}
-                        placeholder="Ketik pesan atau instruksi suara untuk J.A.R.V.I.S. (Shift + Enter untuk baris baru)..."
-                        className="flex-1 bg-[#1a2234] border border-white/[0.08] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none focus:border-blue-500 resize-none leading-snug"
+                        placeholder={
+                          dispatchTarget === 'live'
+                            ? 'Kirim instruksi ke sesi suara live...'
+                            : 'Tanya J.A.R.V.I.S. apa saja...'
+                        }
+                        className="flex-1 min-w-0 max-h-[140px] bg-transparent py-2 text-base sm:text-sm text-[#f8fafc] placeholder:text-[#64748b] focus:outline-none resize-none leading-snug"
                       />
 
-                      {/* Right: Submit Button with Hotkey Indicator */}
                       <button
                         type="submit"
-                        disabled={isGenerating}
-                        className="px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-2 shadow-sm"
+                        disabled={isGenerating || !inputPrompt.trim()}
+                        aria-label={dispatchTarget === 'live' ? 'Transmit to Live' : 'Kirim pesan'}
+                        className={`h-10 w-10 shrink-0 rounded-xl inline-flex items-center justify-center text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
+                          dispatchTarget === 'live'
+                            ? 'bg-emerald-600 hover:bg-emerald-500'
+                            : 'bg-blue-600 hover:bg-blue-500'
+                        }`}
                       >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>
-                          {dispatchTarget === 'live'
-                            ? 'Transmit to Live'
-                            : 'Kirim'}
-                        </span>
-                        <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-blue-700/80 text-blue-100 rounded border border-white/15">
-                          Enter
-                        </kbd>
+                        {dispatchTarget === 'live' ? (
+                          <Send className="w-4 h-4" />
+                        ) : (
+                          <ArrowUp className="w-4 h-4" />
+                        )}
                       </button>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div
+                        role="group"
+                        aria-label="Target pengiriman pesan"
+                        className="flex items-center gap-1 p-0.5 rounded-lg bg-[#0a0e17] border border-white/[0.06]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setDispatchTarget('chat')}
+                          aria-pressed={dispatchTarget === 'chat'}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
+                            dispatchTarget === 'chat'
+                              ? 'bg-[#1a2234] text-[#f8fafc] font-semibold'
+                              : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                          }`}
+                        >
+                          <MessageSquare className="w-3 h-3 text-blue-400" />
+                          <span>Chat</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDispatchTarget('live');
+                            if (!voiceOpen) setVoiceOpen(true);
+                          }}
+                          aria-pressed={dispatchTarget === 'live'}
+                          className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap inline-flex items-center gap-1 ${
+                            dispatchTarget === 'live'
+                              ? 'bg-[#1a2234] text-emerald-300 font-semibold'
+                              : 'text-[#94a3b8] hover:text-[#f8fafc]'
+                          }`}
+                        >
+                          <Radio className="w-3 h-3 text-emerald-400" />
+                          <span>Live</span>
+                        </button>
+                      </div>
+
+                      <span className="hidden sm:inline text-[10px] text-[#64748b]">
+                        <kbd className="font-mono">Enter</kbd> kirim ·{' '}
+                        <kbd className="font-mono">Shift+Enter</kbd> baris baru
+                      </span>
                     </div>
                   </form>
                 </div>
@@ -2158,11 +2197,11 @@ export default function App() {
             </div>
 
             {/* Right 4 Columns: TradingView Live Pulse (8 IDX Tickers, Full Company Names, Tabular Pills) & Directives */}
-            <aside className="lg:col-span-4 space-y-6">
+            <aside className="lg:col-span-4 space-y-4 sm:space-y-6 min-w-0">
               {/* TradingView Live Pulse Panel */}
               <section
                 aria-label="IDX and Crypto Portfolio Summary"
-                className="rounded-xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] p-5 space-y-4"
+                className="rounded-2xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] p-4 sm:p-5 space-y-4"
               >
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
                   <div>
@@ -2293,7 +2332,7 @@ export default function App() {
               {/* Executive Directives Queue Snapshot */}
               <section
                 aria-label="Priority Executive Directives"
-                className="rounded-xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] p-5 space-y-4"
+                className="rounded-2xl bg-[#111827] border border-white/[0.08] shadow-[0_4px_20px_-2px_rgba(0,0,0,0.4)] p-4 sm:p-5 space-y-4"
               >
                 <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                   <div>
@@ -2386,18 +2425,55 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="border-t border-white/[0.08] py-4 px-6 text-xs text-[#64748b] mt-auto bg-[#0a0e17]">
+      <footer className="hidden md:block border-t border-white/[0.06] py-4 px-6 text-xs text-[#64748b] mt-auto bg-[#0a0e17]">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>
             J.A.R.V.I.S. Executive &amp; Market Intelligence · Live Data via
-            TradingView Indonesia (id.tradingview.com/markets)
+            TradingView Indonesia
           </span>
-          <span className="font-mono">
-            Powered by Gemini 3.8 Live · Gemini 3.8 Flash · Gemini 4 Argon ·
-            Gemini 3.1 Flash Lite
-          </span>
+          <span className="font-mono">Powered by Gemini</span>
         </div>
       </footer>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Navigasi utama"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-[#0b101a]/90 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 h-16">
+          {NAV_ITEMS.map(({ id, short, Icon }) => {
+            const isActive = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(id);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                  isActive ? 'text-[#f8fafc]' : 'text-[#64748b] active:text-[#94a3b8]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0 h-0.5 w-10 rounded-full transition-opacity bg-blue-500 ${
+                    isActive ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+                <span
+                  className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                    isActive ? 'bg-blue-500/15' : ''
+                  }`}
+                >
+                  <Icon className={`w-[18px] h-[18px] ${isActive ? 'text-blue-400' : ''}`} />
+                </span>
+                {short}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
