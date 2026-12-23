@@ -1336,7 +1336,7 @@ export default function App() {
       />
 
       {/* Main Content Container */}
-      <main className="relative flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-8">
+      <main className="relative flex-1 mx-auto w-full max-w-7xl px-3 sm:px-6 pt-4 sm:pt-6 pb-8">
         {activeTab === 'command' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
             {/* Left 8 Columns: Executive Toolbar + Private Executive Chat */}
@@ -2425,13 +2425,19 @@ export default function App() {
       </main>
 
       {/* Quiet Editorial Footer */}
-      <footer className="hidden md:block border-t border-white/[0.06] py-4 px-6 text-xs text-[#64748b] mt-auto bg-[#0a0e17]">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span>
+      <footer className="border-t border-white/[0.06] pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 px-6 text-xs text-[#64748b] mt-auto bg-[#0a0e17]">
+        <div className="mx-auto max-w-7xl flex flex-col items-center md:flex-row justify-between gap-2">
+          <span className="hidden md:inline">
             J.A.R.V.I.S. Executive &amp; Market Intelligence · Live Data via
             TradingView Indonesia
           </span>
-          <span className="font-mono">Powered by Gemini</span>
+          <span>
+            Dibuat oleh{' '}
+            <a href="https://audhyno.vercel.app" className="text-[#94a3b8] underline underline-offset-2 hover:text-[#f8fafc]" target="_blank" rel="noopener">
+              Dude Audhyno Danarto
+            </a>
+          </span>
+          <span className="hidden md:inline font-mono">Powered by Gemini</span>
         </div>
       </footer>
 
